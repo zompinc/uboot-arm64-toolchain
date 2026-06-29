@@ -1,8 +1,8 @@
-# Build + publish the Rockchip firmware toolchain image to GHCR and Docker Hub.
+# Build + publish the ARM64 U-Boot toolchain image to GHCR and Docker Hub.
 #
 # Images:
-#   ghcr.io/zompinc/rockchip-firmware-toolchain      - primary, always pushed
-#   docker.io/<vars.DOCKERHUB_USERNAME>/rockchip-firmware-toolchain
+#   ghcr.io/zompinc/uboot-arm64-toolchain            - primary, always pushed
+#   docker.io/<vars.DOCKERHUB_USERNAME>/uboot-arm64-toolchain
 #                                                    - mirror, pushed when the
 #                                                      DOCKERHUB_USERNAME var and
 #                                                      DOCKERHUB_TOKEN secret are
@@ -85,8 +85,8 @@ jobs:
           # unset the docker.io line is empty and metadata-action drops it, so
           # the mirror is auto-skipped.
           images: |
-            ghcr.io/${{ github.repository_owner }}/rockchip-firmware-toolchain
-            ${{ vars.DOCKERHUB_USERNAME && format('docker.io/{0}/rockchip-firmware-toolchain', vars.DOCKERHUB_USERNAME) || '' }}
+            ghcr.io/${{ github.repository_owner }}/uboot-arm64-toolchain
+            ${{ vars.DOCKERHUB_USERNAME && format('docker.io/{0}/uboot-arm64-toolchain', vars.DOCKERHUB_USERNAME) || '' }}
           tags: |
             type=raw,value=latest
             type=sha,prefix=sha-,format=short

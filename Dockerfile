@@ -1,24 +1,25 @@
-# Rockchip firmware build toolchain: mainline U-Boot + BL31 for any RK35xx/RK36xx.
+# ARM64 mainline U-Boot build toolchain - for any ARM64 SoC.
 #
 # Built and published by .github/workflows/build.yml to
-# ghcr.io/zompinc/rockchip-firmware-toolchain:latest. Consumed by Zomp projects
-# that build Rockchip bootloaders (e.g. the Zomp.Box Android TV box) - mount the
-# project and run its U-Boot build script inside this image.
+# ghcr.io/zompinc/uboot-arm64-toolchain:latest. Consumed by Zomp projects that
+# build ARM64 bootloaders (primarily Rockchip, e.g. the Zomp.Box Android TV
+# box) - mount the project and run its U-Boot build script inside this image.
 #
-# Vendor-generic, NOT chip-specific: the image carries the aarch64 cross
-# toolchain + U-Boot host build deps + git/curl to fetch Rockchip's `rkbin`. The
-# chip-specific choices (which defconfig, which BL31/DDR blob) belong to the
-# consumer's build script at run time, so the same image builds U-Boot for
-# RK3528 / RK3576 / RK3588(S) and, when it ships, RK3688.
+# SoC-generic, nothing vendor-specific: the image carries the aarch64 cross
+# toolchain + U-Boot host build deps + git/curl. Everything board-specific (the
+# defconfig, device tree, and any prebuilt blobs such as Rockchip's `rkbin`
+# BL31/DDR) belongs to the consumer's build script at run time, so the same
+# image builds U-Boot for Rockchip (RK3528 / RK3576 / RK3588(S) / RK3688),
+# Allwinner, NXP i.MX, or any other mainline ARM64 target.
 #
 # Public image - no Zomp/client IP inside, just an open-source build toolchain.
-# Pulls without auth. Build-only: U-Boot and rkbin are fetched by the consumer
-# at run time, so no vendor blobs are committed or embedded here.
+# Pulls without auth. Build-only: U-Boot and any blobs are fetched by the
+# consumer at run time, so nothing board-specific is committed or embedded here.
 #
 # Quick use:
-#   podman pull ghcr.io/zompinc/rockchip-firmware-toolchain
+#   podman pull ghcr.io/zompinc/uboot-arm64-toolchain
 #   podman run --rm -v "$(pwd):/work" -w /work \
-#     ghcr.io/zompinc/rockchip-firmware-toolchain ./build-uboot.sh
+#     ghcr.io/zompinc/uboot-arm64-toolchain ./build-uboot.sh
 #
 # Layer order is deliberate: the slow-changing apt layer is first so its cache
 # survives most edits.
