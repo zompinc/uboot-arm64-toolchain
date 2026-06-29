@@ -1,0 +1,103 @@
+# Build + publish the Rockchip firmware toolchain image to GHCR and Docker Hub.
+#
+# Images:
+#   ghcr.io/zompinc/rockchip-firmware-toolchain      - primary, always pushed
+#   docker.io/<vars.DOCKERHUB_USERNAME>/rockchip-firmware-toolchain
+#                                                    - mirror, pushed when the
+#                                                      DOCKERHUB_USERNAME var and
+#                                                      DOCKERHUB_TOKEN secret are
+#                                                      both set
+# Tags written:
+#   - latest        - moves on every successful build
+#   - sha-<short>   - pin a specific commit's image
+#
+# Triggers:
+#   - push to master touching the Dockerfile or this workflow - keeps the
+#     published image in sync with the Dockerfile in the same commit
+#   - workflow_dispatch - manual rebuild from the Actions tab
+#   - weekly cron - rebuilds even when nothing changed, picking up Debian
+#     trixie apt security updates (all tools are distro packages, so there is
+#     no git-HEAD drift to track - this is purely the base/apt refresh)
+#
+# Docker Hub setup (one-time): repo Settings -> Secrets and variables -> Actions:
+#   - Variables tab -> DOCKERHUB_USERNAME = Docker Hub org/user (e.g. zompinc)
+#   - Secrets tab   -> DOCKERHUB_TOKEN    = access token with Read & Write
+# Until both are set, the Docker Hub login + push steps skip cleanly via the
+# `if:` guards below - GHCR push still happens normally.
+
+name: Build toolchain image
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'Dockerfile'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+  schedule:
+    # Weekly Monday 06:00 UTC - refresh the Debian base + apt packages.
+    - cron: '0 6 * * 1'
+
+# Avoid two concurrent builds racing each other's `latest` tag push.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # GitHub-hosted runner because the repo is public:
+    #   1. Public repos get unlimited free github-hosted minutes.
+    #   2. Public-repo self-hosted runners are a real attack surface the moment
+    #      anyone adds a pull_request trigger; clean separation is safer for an
+    #      image other people pull.
+    #   3. A clean-every-time runner is a stronger reproducibility guarantee for
+    #      a public artifact than persistent self-hosted state.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        if: vars.DOCKERHUB_USERNAME != ''
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Compute image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          # Each non-empty line becomes a target. When DOCKERHUB_USERNAME is
+          # unset the docker.io line is empty and metadata-action drops it, so
+          # the mirror is auto-skipped.
+          images: |
+            ghcr.io/${{ github.repository_owner }}/rockchip-firmware-toolchain
+            ${{ vars.DOCKERHUB_USERNAME && format('docker.io/{0}/rockchip-firmware-toolchain', vars.DOCKERHUB_USERNAME) || '' }}
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=sha-,format=short
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
