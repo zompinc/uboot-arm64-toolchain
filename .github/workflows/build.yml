@@ -19,6 +19,11 @@
 #     trixie apt security updates (all tools are distro packages, so there is
 #     no git-HEAD drift to track - this is purely the base/apt refresh)
 #
+# GitHub disables a public repo's scheduled workflows after 60 days without
+# a commit, which stopped the weekly rebuild on 2026-08-31. The keepalive job
+# re-enables this workflow through the API after each run, which resets that
+# clock without a commit (the approach of gautamkrishnar/keepalive-workflow).
+#
 # Docker Hub setup (one-time): repo Settings -> Secrets and variables -> Actions:
 #   - Variables tab -> DOCKERHUB_USERNAME = Docker Hub org/user (e.g. zompinc)
 #   - Secrets tab   -> DOCKERHUB_TOKEN    = access token with Read & Write
@@ -101,3 +106,15 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  keepalive:
+    # Independent of the build, so a failed build doesn't stop the schedule.
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Keep the weekly schedule enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/build.yml/enable"
